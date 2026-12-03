@@ -20,15 +20,17 @@ export default async function EditItemPage({ params, searchParams }) {
     <main>
       <h1>Edit {item.name}</h1>
       <p><a href="/">Back to search</a></p>
-      {error === 'item' && <p role="alert">Enter an item name and select an existing location.</p>}
-      <form action={saveItem.bind(null, item.id)}>
-        <label>
-          Item name
-          <input name="name" required maxLength={80} defaultValue={item.name} />
-        </label>
-        <LocationSelect locations={locations} currentId={item.locationId} />
-        <button type="submit">Save changes</button>
-      </form>
+      <Suspense fallback={<p>Loading inventory..</p>}>
+        {error === 'item' && <p role="alert">Enter an item name and select an existing location.</p>}
+        <form action={saveItem.bind(null, item.id)}>
+          <label>
+            Item name
+            <input name="name" required maxLength={80} defaultValue={item.name} />
+          </label>
+          <LocationSelect locations={locations} currentId={item.locationId} />
+          <button type="submit">Save changes</button>
+        </form>
+      </Suspense>
     </main>
   );
 }
