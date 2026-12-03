@@ -9,7 +9,7 @@ import { Suspense } from "react";
 export default function EditItemPage({ params, searchParams }) {
 
   return (<Suspense fallback={<p>Loading inventory..</p>}>
-    <EditItemPage params={params} searchParams={searchParams} />
+    <EditItemPageForm params={params} searchParams={searchParams} />
   </Suspense>)
 }
 
