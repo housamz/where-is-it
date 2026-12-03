@@ -4,6 +4,7 @@ import { readId } from '../../../../lib/ids';
 import { prisma } from '../../../../lib/prisma';
 import { saveItem } from '../../../actions';
 import LocationSelect from '../../../location-select';
+import { Suspense } from "react";
 
 export default function EditItemPage({ params, searchParams }) {
 

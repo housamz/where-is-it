@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { prisma } from '../../lib/prisma';
 import { addLocation, saveItem } from '../actions';
 import LocationSelect from '../location-select';
+import { Suspense } from "react";
 
 export default function InventoryPage({ searchParams }) {
   <Suspense fallback={<p>Loading inventory..</p>}>
