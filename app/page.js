@@ -1,69 +1,92 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { connection } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { formatLocationTrail, getLocationTrail } from "@/lib/locations";
+import { readId } from "@/lib/ids";
+import { Suspense } from "react";
 
-export default function Home() {
+export default function Homepage({ searchParams }) {
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.js</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    <main>
+      <h1>Where is it?</h1>
+      <Suspense fallback={<p>Loading inventory..</p>}>
+        <InventoryList searchParams={searchParams} />
+      </Suspense>
+    </main>
+  )
+
+}
+
+async function InventoryList({ searchParams }) {
+  await connection();
+
+  const filters = await searchParams;
+  const query = typeof filters.q === 'string' ? filters.q.trim() : '';
+  const selectedId = readId(filters.location);
+
+  const locations = await prisma.location.findMany({ orderBy: { name: 'asc' } });
+  const locationsById = new Map(locations.map((location) => [location.id, location]));
+
+  const trails = locations.map((location) => ({
+    id: location.id,
+    trail: getLocationTrail(location.id, locationsById),
+  }));
+
+  const subtreeIds = trails
+    .filter(({ trail }) => trail.some((level) => level.id === selectedId))
+    .map(({ id }) => id);
+
+  const matchingLocationIds = trails
+    .filter(({ trail }) => trail.some((level) =>
+      level.name.toLowerCase().includes(query.toLowerCase())
+    )).map(({ id }) => id);
+
+
+  const items = await prisma.item.findMany({
+    where: {
+      ...(selectedId && { locationId: { in: subtreeIds } }),
+      ...(
+        query && {
+          OR: [
+            { name: { contains: query } },
+            { locationId: { in: matchingLocationIds } }
+          ]
+        }
+      )
+    },
+    orderBy: { name: 'asc' }
+  });
+
+  return (
+    <>
+      <form method="get" action="/">
+        <label>
+          Search items or locations
+          <input name="q" defaultValue={query} />
+        </label>
+        <label>
+          Location
+          <select name="location" defaultValue={selectedId ?? ''}>
+            <option value="">All locations</option>
+            {trails.map(({ id, trail }) => (
+              <option key={id} value={id}>{formatLocationTrail(trail)}</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">Search</button>
+      </form>
+
+      {items.length === 0 && <p>No items matched.</p>}
+
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <strong>{item.name}</strong> - {formatLocationTrail(
+              getLocationTrail(item.locationId, locationsById)
+            )}{' '}<a href={`/items/${item.id}/edit`}>Edit {item.name}</a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
 }
